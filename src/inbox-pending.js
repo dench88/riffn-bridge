@@ -28,10 +28,13 @@ const PENDING_FILE = ".riffn-bridge-pending.json";
 const MAX_PENDING = 200;
 
 /**
- * How long a pending entry is worth keeping. Past this the item has almost certainly expired on the
- * worker too, and routing an answer against a week-old profile is not a kindness.
+ * How long a pending entry is worth keeping: as long as the worker keeps the item answerable
+ * (workers/src/inbox/items.ts `itemTTL`, 30 days). ⚠ Keep the two equal. This was 7 days, so an
+ * answer given in days 8–30 was accepted by the worker ("Sent"), then refused here as
+ * `unknown_item` — a promise the phone made and the machine broke. The profile captured at filing
+ * is still the one the answer routes under, however old; MAX_PENDING bounds the file.
  */
-const PENDING_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const PENDING_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 export function createPendingStore(cfg) {
   const file = path.join(cfg.envDir, PENDING_FILE);
