@@ -24,13 +24,24 @@ test("an ordinary turn is passed through untouched and files nothing", () => {
   assert.equal(out.ask, null);
 });
 
-test("the marker is stripped from what gets spoken", () => {
+test("the marker is stripped from what gets spoken, but the question is kept", () => {
   const out = stripAsk(`Migration is ready.\n${ASK}`);
-  assert.equal(out.spoken, "Migration is ready.");
+  assert.equal(out.spoken, "Migration is ready.\n\nShould I drop the legacy column?");
   assert.equal(out.ask, "Should I drop the legacy column?");
   // ⚠ The regression this file exists for: the caller reads `spoken` with no await, so nothing can
   // observe the raw text. A promise-based strip left a window where a poll got the marker.
   assert.ok(!out.spoken.includes("RIFFN_ASK"));
+});
+
+test("prose with no question still speaks the question (device test, 6 Dec)", () => {
+  // The phone marks the item heard after speaking `spoken`, so a question missing here is LOST.
+  const out = stripAsk("I'll wait for your answer and won't guess.\nRIFFN_ASK/1: Do you prefer cats or dogs?");
+  assert.equal(out.spoken, "I'll wait for your answer and won't guess.\n\nDo you prefer cats or dogs?");
+});
+
+test("the question is not repeated when the prose already says it", () => {
+  const out = stripAsk("Quick one: should I drop the legacy column?\nRIFFN_ASK/1: Should I drop the legacy column?");
+  assert.equal(out.spoken, "Quick one: should I drop the legacy column?");
 });
 
 test("a marker-only turn still speaks the question rather than silence", () => {
@@ -41,7 +52,9 @@ test("a marker-only turn still speaks the question rather than silence", () => {
 
 test("a leaky payload is redacted before it can cross to the worker", () => {
   const out = stripAsk("Done.\nRIFFN_ASK/1: Overwrite C:\\Users\\rselv\\secrets.env?");
-  assert.equal(out.spoken, "Done.");
+  // Only the generic line is appended — the raw payload (with its path) is never spoken.
+  assert.equal(out.spoken, "Done.\n\nAgent needs you — check the machine.");
+  assert.ok(!out.spoken.includes("rselv"));
   assert.equal(out.redacted, true);
   assert.ok(!out.ask.includes("rselv"), "the path must not reach the worker");
 });

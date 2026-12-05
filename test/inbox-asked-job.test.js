@@ -106,7 +106,10 @@ test("a job that asks files the question and reports no terminal state at close"
 
   assert.equal(view.status, "done");
   assert.equal(view.asked, true);
-  assert.equal(view.result, "Looked at the schema.", "the marker never reaches the spoken result");
+  // The marker never reaches the spoken result — but the question does, or "read me the result"
+  // speaks no question and then retires the item (device test, 6 Dec).
+  assert.equal(view.result, "Looked at the schema.\n\nDrop the legacy column?");
+  assert.ok(!view.result.includes("RIFFN_ASK"), "the marker never reaches the spoken result");
 
   assert.equal(items(calls, "question").length, 1);
   assert.equal(items(calls, "question")[0].body.summary, "Drop the legacy column?");

@@ -36,7 +36,7 @@ This is the **Phase 1.5 minimal cut** of the bridge plan: link + trust, delibera
 In the repo (working directory) you want to talk to:
 
 ```bash
-npx @riffn/bridge@0.6.8 init
+npx @riffn/bridge@0.6.9 init
 ```
 
 **Pin the version** (as above) rather than running a floating `npx @riffn/bridge` — you're
@@ -71,8 +71,17 @@ and generated audio through Riffn's worker.
 v1 is deliberately a **foreground process** — no background service is installed on your
 machine (that's a feature until you decide otherwise). Practical recipes:
 
-- **tmux / screen:** `tmux new -s riffn-bridge`, run `npx @riffn/bridge@0.6.8 start`, detach
+- **tmux / screen:** `tmux new -s riffn-bridge`, run `npx @riffn/bridge@0.6.9 start`, detach
   (`Ctrl-B D`). Survives closing the terminal window; not a reboot.
+- **systemd user service (Linux):** survives reboots and restarts on crash. Point
+  `WorkingDirectory=` at the folder you paired from (bridge state is keyed on it), set
+  `ExecStart=` to `riffn-bridge start`, and run `loginctl enable-linger $USER` so it starts without
+  a login.
+- **Re-pairing a bridge that runs as a service:** `start` never prints a QR, so pairing again is a
+  manual step at the machine: stop the service (the wizard needs its port), run `init` / `init --llm`
+  / `tts` from the same folder, scan, Ctrl-C, start the service again. The token and port are
+  reused, so the existing pairing keeps working. Wrap the four steps in a small script next to the
+  bridge's folder, so you don't have to remember them.
 - **Keep the machine awake:** macOS `caffeinate -s`, Windows *Settings → Power → never sleep
   when plugged in* (or `powercfg /change standby-timeout-ac 0`), Linux inhibit as you prefer.
 - If the machine does sleep or the helper stops, nothing breaks: Riffn shows the machine as

@@ -90,7 +90,22 @@ export function stripAsk(finalResult) {
   if (!parsed.found) return { spoken: finalResult, ask: null, redacted: false };
   // Speak the prose regardless of whether filing works: an agent that asked something deserves to
   // be heard even when Riffn is unreachable.
-  return { spoken: parsed.spoken || parsed.ask, ask: parsed.ask, redacted: parsed.redacted };
+  return { spoken: withQuestion(parsed.spoken, parsed.ask), ask: parsed.ask, redacted: parsed.redacted };
+}
+
+/**
+ * The spoken text must CARRY the question. Agents often put it only on the marker line and leave
+ * prose like "I'll wait for your answer" — so stripping the marker left a result with no question
+ * in it, and the phone then marked the item heard and retired it (device test, 6 Dec 2026: "read
+ * me the result" said only "I'll wait for your answer and won't guess", and the question was gone).
+ * Appends `ask` — never the raw payload, so a redacted ask adds only the generic line — unless the
+ * prose already says it.
+ */
+function withQuestion(prose, ask) {
+  if (!prose) return ask;
+  const norm = (s) => s.toLowerCase().replace(/\s+/g, " ").trim();
+  if (norm(prose).includes(norm(ask))) return prose;
+  return `${prose}\n\n${ask}`;
 }
 
 /** Best-effort. Returns the item id, or null for every failure including the inbox being off. */
