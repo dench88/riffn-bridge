@@ -526,7 +526,12 @@ export function createJobStore(cfg, session, pending = null) {
                 if (itemId) {
                   job.askItemId = itemId; // local only; publicView() never carries it
                   persist(job);
-                  pending?.remember(itemId, profile, { taskId, question: asked.ask, sessionId });
+                  // A FRESH-session reply (edit jobs) starts with no memory of the task, so the
+                  // task itself is kept for the reply prompt. Device test, 6 Dec 2026: the answer
+                  // "cats" reached a fresh edit job as just question + answer, and the agent
+                  // decided it was a test and wrote nothing.
+                  const task = caps === "edit" ? prompt : null;
+                  pending?.remember(itemId, profile, { taskId, question: asked.ask, sessionId, task });
                 }
                 return itemId;
               })

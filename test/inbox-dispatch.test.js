@@ -93,14 +93,14 @@ const REPLY = {
 };
 
 /** Set up a machine that already asked a question under `editMode`, and is now being answered. */
-function scenario(t, { agent = "claude", editMode = "disabled", jobs = fakeJobs(), worker } = {}) {
+function scenario(t, { agent = "claude", editMode = "disabled", jobs = fakeJobs(), worker, task = null } = {}) {
   const envDir = tempDir();
   t.after(() => rmSync(envDir, { recursive: true, force: true }));
   const cfg = makeCfg(agent, editMode, envDir);
   const pending = createPendingStore(cfg);
   pending.load();
   pending.remember("itm_1", captureProfile(cfg), {
-    taskId: "job-7", question: "Should I delete the backfill script?", sessionId: "sess-abc",
+    taskId: "job-7", question: "Should I delete the backfill script?", sessionId: "sess-abc", task,
   });
   const w = worker ?? fakeWorker({ replies: [REPLY] });
   t.mock.method(globalThis, "fetch", w.fetchImpl);
@@ -140,6 +140,42 @@ test("limited: a CONFIRMED reply is dispatched as an edit job", async (t) => {
   assert.deepEqual(s.worker.acks(), [
     { replyId: "rep_1", outcome: "delivered", reason: null },
   ]);
+});
+
+test("limited: the fresh edit job is told the TASK, not just the question and answer", async (t) => {
+  // Device test, 6 Dec 2026: "cats" reached a fresh edit job as question + answer only, and the
+  // agent decided the question had been a test and wrote nothing.
+  const s = scenario(t, {
+    editMode: "limited",
+    task: "User: Plan: create pets.txt with my favourite pet. User: Execute the plan.",
+    worker: fakeWorker({ replies: [{ ...REPLY, confirmed: true }] }),
+  });
+  await s.dispatcher.tick();
+
+  const prompt = s.jobs.calls[0].prompt;
+  assert.ok(prompt.includes("create pets.txt"), "the task must ride along on a fresh dispatch");
+  assert.ok(prompt.indexOf("create pets.txt") < prompt.indexOf("Their answer"), "task first, then the answer");
+  assert.ok(prompt.includes("Yes, delete it."));
+});
+
+test("a resumed dispatch does not restate the task — the session already has it", async (t) => {
+  const s = scenario(t, { editMode: "disabled", task: "User: something already in the session" });
+  await s.dispatcher.tick();
+  assert.equal(s.jobs.calls.length, 1);
+  assert.ok(!s.jobs.calls[0].prompt.includes("something already in the session"));
+});
+
+test("the stored task is capped from the END, where the instruction sits", (t) => {
+  const envDir = tempDir();
+  t.after(() => rmSync(envDir, { recursive: true, force: true }));
+  const pending = createPendingStore(makeCfg("claude", "limited", envDir));
+  pending.load();
+  pending.remember("itm_8", { editMode: "limited" }, {
+    taskId: "job-8", question: "?", task: "x".repeat(20_000) + "Execute the plan.",
+  });
+  const kept = pending.get("itm_8").task;
+  assert.equal(kept.length, 12_000);
+  assert.ok(kept.endsWith("Execute the plan."));
 });
 
 test("limited: only a literal true confirms — a truthy value is not a confirmation", async (t) => {

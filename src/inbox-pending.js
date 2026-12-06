@@ -36,6 +36,12 @@ const MAX_PENDING = 200;
  */
 const PENDING_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
+/**
+ * Cap on the task text kept for a fresh-session reply. The app sends the whole planning
+ * conversation as the edit job's prompt; the END holds the instruction, so the tail is kept.
+ */
+const MAX_TASK_CHARS = 12_000;
+
 export function createPendingStore(cfg) {
   const file = path.join(cfg.envDir, PENDING_FILE);
   /** @type {Map<string, object>} itemId → entry */
@@ -84,7 +90,7 @@ export function createPendingStore(cfg) {
      * @param {object} profile  from captureProfile() — permissions, agent, edit mode
      * @param {object} context  { taskId, question, sessionId }
      */
-    remember(itemId, profile, { taskId, question, sessionId = null }) {
+    remember(itemId, profile, { taskId, question, sessionId = null, task = null }) {
       if (!itemId) return;
       entries.set(itemId, {
         itemId,
@@ -93,6 +99,10 @@ export function createPendingStore(cfg) {
         // Kept so a `fresh` dispatch can restate what was asked: a new session has no memory of the
         // question, so sending only the answer would arrive as a non-sequitur.
         question,
+        // The task the question interrupted — only for fresh-session dispatches, which otherwise
+        // get the question and answer with no idea what they were doing. Local file only, never
+        // sent to the worker. Capped from the END, where the actual instruction sits.
+        task: typeof task === "string" && task ? task.slice(-MAX_TASK_CHARS) : null,
         // The session the question was asked in. Only ever used for a `resume` decision — the
         // routing matrix decides whether resuming is permitted, never this file.
         //

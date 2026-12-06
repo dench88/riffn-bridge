@@ -70,8 +70,13 @@ const JOB_CAPS_FOR_EDIT_MODE = Object.freeze({
  * reinterpreted as an instruction to the bridge, and a CANCELLATION never comes through here — that
  * is the entire reason cancellations are a separate queue with a separate route.
  */
-function replyPrompt(question, answer) {
+function replyPrompt(question, answer, task = null) {
+  // A fresh session (limited edit mode) has no memory of the task, so restate it first.
+  const taskLines = task
+    ? ["You were working on this task when you stopped to ask:", "", task, ""]
+    : [];
   return [
+    ...taskLines,
     "You asked the person you are working for a question, and they have answered.",
     "",
     `Your question: ${question}`,
@@ -196,7 +201,8 @@ export function createReplyDispatcher(cfg, {
    * the lease lapse for a clean retry.
    */
   async function handToAgent(decision, entry, reply) {
-    const prompt = replyPrompt(entry.question, reply.text);
+    const prompt = replyPrompt(entry.question, reply.text,
+      decision.action === "fresh" ? entry.task ?? null : null);
     const profile = entry.profile ?? {};
 
     // Custom agents are stateless: there is no session, so every dispatch is fresh by necessity and
